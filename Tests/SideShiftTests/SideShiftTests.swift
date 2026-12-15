@@ -66,6 +66,11 @@ private struct FixedPasteboard: PasteboardReading {
     func sideShiftLink(host: String?) async -> LinkClick? { link }
 }
 
+private struct FixedInstallProof: InstallProofReading {
+    let jws: String?
+    func signedAppTransaction() async -> String? { jws }
+}
+
 final class ClientTests: XCTestCase {
     private func makeStore() -> InstallStore {
         let suite = "sideshift-tests-\(UUID().uuidString)"
@@ -89,6 +94,32 @@ final class ClientTests: XCTestCase {
                            options: .init(sendsPurchases: false), pasteboard: FixedPasteboard(link: click))
         await again.start()
         XCTAssertEqual(transport.sent.map(\.eventType), [.install])
+    }
+
+    func testInstallCarriesApplesProofAndLaterEventsDoNot() async throws {
+        let store = makeStore()
+        let transport = RecordingTransport([])
+        let client = Client(store: store, queue: EventQueue(store: store, transport: transport), sideShiftHost: nil,
+                            options: .init(openInterval: 0, sendsPurchases: false), pasteboard: FixedPasteboard(link: nil),
+                            installProof: FixedInstallProof(jws: "header.payload.signature"))
+        await client.start()
+        await client.foregrounded()
+        XCTAssertEqual(transport.sent.map(\.eventType), [.install, .open])
+        XCTAssertEqual(transport.sent[0].appTransaction, "header.payload.signature")
+        XCTAssertNil(transport.sent[1].appTransaction)
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(transport.sent[0])) as! [String: Any]
+        XCTAssertEqual(json["appTransaction"] as? String, "header.payload.signature")
+    }
+
+    func testInstallIsSentWithoutProofWhenAppleGivesNone() async throws {
+        let store = makeStore()
+        let transport = RecordingTransport([])
+        let client = Client(store: store, queue: EventQueue(store: store, transport: transport), sideShiftHost: nil,
+                            options: .init(sendsPurchases: false), pasteboard: FixedPasteboard(link: nil), installProof: FixedInstallProof(jws: nil))
+        await client.start()
+        XCTAssertEqual(transport.sent.map(\.eventType), [.install])
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(transport.sent[0])) as! [String: Any]
+        XCTAssertNil(json["appTransaction"])
     }
 
     func testFailedSendStaysQueuedAndRejectedIsDropped() async {

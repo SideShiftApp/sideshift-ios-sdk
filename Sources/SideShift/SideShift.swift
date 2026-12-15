@@ -20,7 +20,7 @@ import UIKit
 /// allow the paste). When the app is already installed, the page opens the app's universal link instead, which you pass
 /// to `handle(_:)`. The SDK uses no advertising ID and no device fingerprint.
 public enum SideShift {
-    public static let sdkVersion = "0.1.0"
+    public static let sdkVersion = "0.2.0"
 
     /// Options for `configure`.
     public struct Options: Sendable {
@@ -157,13 +157,15 @@ actor Client {
     nonisolated let sideShiftHost: String?
     private let options: SideShift.Options
     private let pasteboard: PasteboardReading
+    private let installProof: InstallProofReading
     private var observer: NSObjectProtocol?
     nonisolated let purchases: PurchaseWatcher
     private let tracking: TrackingPermission
 
     init(store: InstallStore, queue: EventQueue, sideShiftHost: String?, options: SideShift.Options, pasteboard: PasteboardReading = SystemPasteboard(),
-         tracking: TrackingPermission = SystemTrackingPermission()) {
+         tracking: TrackingPermission = SystemTrackingPermission(), installProof: InstallProofReading = SystemInstallProof()) {
         self.tracking = tracking
+        self.installProof = installProof
         self.store = store
         self.queue = queue
         self.sideShiftHost = sideShiftHost
@@ -182,7 +184,7 @@ actor Client {
             let click = options.readsPasteboardOnInstall ? await pasteboard.sideShiftLink(host: sideShiftHost) : nil
             store.installSent = true
             store.lastOpen = Date()
-            await send(.install, click: click)
+            await send(.install, click: click, appTransaction: await installProof.signedAppTransaction())
         } else {
             await foregrounded()
         }
@@ -238,7 +240,7 @@ actor Client {
     }
 
     func send(_ type: AppEventType, eventId: String = UUID().uuidString, click: LinkClick? = nil, promoCode: String? = nil,
-              identity: HashedIdentity? = nil, orderId: String? = nil, productId: String? = nil,
+              identity: HashedIdentity? = nil, appTransaction: String? = nil, orderId: String? = nil, productId: String? = nil,
               properties: AppEvent.Properties = .init()) async {
         guard store.consent else { return }
         var properties = properties
@@ -247,7 +249,8 @@ actor Client {
         properties.appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
         properties.osVersion = ProcessInfo.processInfo.operatingSystemVersionString.prefix(40).description
         await queue.enqueue(AppEvent(eventId: eventId, installId: store.installId, eventType: type, consent: true,
-                                     click: click, promoCode: promoCode, identity: identity, orderId: orderId, productId: productId,
+                                     click: click, promoCode: promoCode, identity: identity, appTransaction: appTransaction,
+                                     orderId: orderId, productId: productId,
                                      properties: properties))
     }
 

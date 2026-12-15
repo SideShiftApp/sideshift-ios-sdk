@@ -64,7 +64,7 @@ https://github.com/SideShiftApp/sideshift-ios-sdk
 Or in `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/SideShiftApp/sideshift-ios-sdk", from: "0.1.0")
+.package(url: "https://github.com/SideShiftApp/sideshift-ios-sdk", from: "0.2.0")
 ```
 
 ## 3. Start the SDK
