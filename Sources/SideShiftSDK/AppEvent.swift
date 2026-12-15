@@ -52,6 +52,9 @@ struct AppEvent: Codable, Equatable, Sendable {
     var identity: HashedIdentity?
     /// `.transaction` only: StoreKit 2's `jwsRepresentation`, which the server checks against Apple's signature.
     var signedTransaction: String?
+    /// `.install` only: Apple's signed `AppTransaction` for this Apple account and app. SideShift counts an install from a
+    /// creator's link only with this proof, so a made-up install cannot earn anything.
+    var appTransaction: String?
     var orderId: String?
     var productId: String?
     var properties: Properties?
