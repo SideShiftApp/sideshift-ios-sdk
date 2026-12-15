@@ -1,5 +1,5 @@
 import XCTest
-@testable import SideShift
+@testable import SideShiftSDK
 
 final class LinkParserTests: XCTestCase {
     let code = "ss_abcdefghijklmnopqrstuvwx"

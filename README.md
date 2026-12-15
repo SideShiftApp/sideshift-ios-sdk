@@ -61,6 +61,9 @@ your app target:
 https://github.com/SideShiftApp/sideshift-ios-sdk
 ```
 
+If your app's own module is named `SideShift`, add the **SideShiftSDK** library instead and write `import SideShiftSDK`:
+it is the same SDK under another module name.
+
 Or in `Package.swift`:
 
 ```swift
